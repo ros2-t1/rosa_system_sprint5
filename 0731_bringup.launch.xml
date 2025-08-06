@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<launch>
+    <!-- 환경 변수: 추천 -->
+    <set_env name="RCUTILS_LOGGING_BUFFERED_STREAM" value="1"/>
+
+    <!-- 공통 ROS 네비게이션 런치 파라미터 -->
+    <arg name="robot_name" default="DP_03"/>
+    <arg name="map" default="$(find-pkg-share pinky_navigation)/map/pinklab.yaml"/>
+    <arg name="use_sim_time" default="False"/>
+    <arg name="params_file" default="$(find-pkg-share pinky_navigation)/params/nav2_params.yaml"/>
+    <arg name="autostart" default="True"/>
+    <arg name="container_name" default="nav2_container"/>
+    <arg name="use_composition" default="True"/>
+    <arg name="use_respawn" default="False"/>
+    <arg name="log_level" default="info"/>
+    <arg name="lifecycle_nodes_nav" default="['controller_server', 'smoother_server', 'planner_server', 'behavior_server', 'bt_navigator', 'waypoint_follower', 'velocity_smoother']"/>
+
+    <!-- 각 로봇별 Nav2 노드를 네임스페이스 그룹 하위에 완전히 올림 -->
+    <group>
+        <push-ros-namespace namespace="$(var robot_name)"/>
+        
+        <!-- Nav2 Container(쉘/컴포넌트 모드) -->
+        <node pkg="rclcpp_components"
+              exec="component_container_isolated"
+              name="$(var container_name)"
+              output="screen"
+              args="--ros-args --log-level $(var log_level)">
+            <param from="$(var params_file)"/>
+            <param name="use_sim_time" value="$(var use_sim_time)"/>
+            <param name="autostart" value="$(var autostart)"/>
+            <param name="map" value="$(var map)"/>
+            <!-- 네임스페이스하에서 /tf, /tf_static 리맵 없이 글로벌로 두면 domain_bridge나 tf 집계기에서 자동 처리됨 -->
+        </node>
+
+        <!-- Nav2 핵심 노드 포함 (별도 xml에 네임스페이스 자동 적용) -->
+        <include file="$(find-pkg-share pinky_navigation)/launch/navigation_launch.xml">
+            <arg name="params_file" value="$(var params_file)"/>
+            <arg name="use_sim_time" value="$(var use_sim_time)"/>
+            <arg name="autostart" value="$(var autostart)"/>
+            <arg name="use_composition" value="$(var use_composition)"/>
+            <arg name="use_respawn" value="$(var use_respawn)"/>
+            <arg name="container_name" value="$(var container_name)"/>
+            <arg name="lifecycle_nodes" value="$(var lifecycle_nodes_nav)"/>
+        </include>
+    </group>
+</launch>
